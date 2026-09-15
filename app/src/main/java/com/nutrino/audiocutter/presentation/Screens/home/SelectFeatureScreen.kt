@@ -116,7 +116,6 @@ data class FeatureItem(
     val icon: ImageVector,
     val isComingSoon: Boolean = false,
     val isFeatureRequest: Boolean = false,
-    val isFeedbackAds: Boolean = false,
     val isPrivacyPolicy: Boolean = false
 )
 
@@ -137,7 +136,6 @@ fun SelectFeatureScreen(
     userPrefViewModel: UserPrefViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    var showFeedbackDialog by remember { mutableStateOf(false) }
     var showLimitInfoDialog by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(FeatureTab.AUDIO) }
 
@@ -162,12 +160,6 @@ fun SelectFeatureScreen(
 
     LaunchedEffect(Unit) {
         adsViewModel.refreshIsUserProStatusForAds()
-    }
-
-    LaunchedEffect(showFeedbackDialog) {
-        if (showFeedbackDialog) {
-            adsViewModel.refreshIsUserProStatusForAds()
-        }
     }
 
     val onFeatureClick: (FeatureItem) -> Unit = remember(navController) {
@@ -231,7 +223,6 @@ fun SelectFeatureScreen(
                 FeatureTab.RECENT -> AudioFeaturesContent(onFeatureClick = onFeatureClick)
                 FeatureTab.SETTINGS -> SettingsFeaturesContent(
                     navController = navController,
-                    onShowFeedbackDialog = { showFeedbackDialog = true },
                     onOpenPrivacyPolicy = {
                         val intent = Intent(Intent.ACTION_VIEW).apply {
                             data = "https://codexyze.github.io/audio_cutter.html".toUri()
@@ -248,15 +239,6 @@ fun SelectFeatureScreen(
                 )
             }
         }
-    }
-
-    if (showFeedbackDialog) {
-        FeedbackAdsDialog(
-            isUserProState = isUserProState,
-            adsViewModel = adsViewModel,
-            navController = navController,
-            onDismiss = { showFeedbackDialog = false }
-        )
     }
 
     if (showLimitInfoDialog) {
@@ -544,14 +526,12 @@ fun VideoFeaturesContent(
 @Composable
 fun SettingsFeaturesContent(
     navController: NavController,
-    onShowFeedbackDialog: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenFeatureRequest: () -> Unit
 ) {
     val settingsFeatures = remember {
         listOf(
             FeatureItem("Pro Package", "Unlock unlimited features & remove limits", Icons.Default.WorkspacePremium),
-            FeatureItem("Support Us (Watch Ad)", "Watch a short ad to support development", Icons.Default.CardGiftcard, isFeedbackAds = true),
             FeatureItem("Theme", "Select your preferred app theme", Icons.Default.ColorLens),
             FeatureItem("Feature Request", "Request new features or report issues", Icons.Default.Email, isFeatureRequest = true),
             FeatureItem("Privacy Policy", "Read our privacy policy", Icons.Default.PrivacyTip, isPrivacyPolicy = true),
@@ -575,7 +555,6 @@ fun SettingsFeaturesContent(
                     when {
                         item.title == "Pro Package" -> navController.navigate(PROPACKAGESCREEN)
                         item.title == "Theme" -> navController.navigate(THEMESELECTIONSCREEN)
-                        item.isFeedbackAds -> onShowFeedbackDialog()
                         item.isPrivacyPolicy -> onOpenPrivacyPolicy()
                         item.isFeatureRequest -> onOpenFeatureRequest()
                     }
@@ -811,195 +790,6 @@ fun SettingsCardItem(
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun FeedbackAdsDialog(
-    isUserProState: IsUserProState,
-    adsViewModel: AdsViewModel,
-    navController: NavController,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    Dialog(
-        onDismissRequest = onDismiss
-    ) {
-        AnimatedVisibility(
-            visible = true,
-            enter = fadeIn(animationSpec = tween(300)) + scaleIn(
-                initialScale = 0.8f,
-                animationSpec = tween(300, easing = FastOutSlowInEasing)
-            )
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-                shadowElevation = 8.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    val infiniteTransition = rememberInfiniteTransition(label = "heartPulse")
-                    val heartScale by infiniteTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 1.15f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(1000, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "heartScale"
-                    )
-
-                    Icon(
-                        imageVector = Icons.Default.Favorite,
-                        contentDescription = "Heart",
-                        modifier = Modifier
-                            .size(48.dp)
-                            .scale(heartScale),
-                        tint = Color(0xFFFF6B9D)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "A Small Help Goes a Long Way 🤍",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    when {
-                        isUserProState.isLoading -> {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
-
-                        isUserProState.data -> {
-                            Text(
-                                text = "you already did a lot by taking pro .",
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = 15.sp,
-                                    lineHeight = 22.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(28.dp))
-
-                            TextButton(
-                                onClick = onDismiss,
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Text(
-                                    text = "Close",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                            }
-                        }
-
-                        else -> {
-                            Text(
-                                text = if (isUserProState.error != null) {
-                                    "No internet. You can still support by watching an ad."
-                                } else {
-                                    "Watching a short ad helps support this independent app and keeps future updates coming."
-                                },
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = 15.sp,
-                                    lineHeight = 22.sp
-                                ),
-                                color = Color.White.copy(alpha = 0.85f),
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Text(
-                                text = "No pressure at all — thanks for using the app!",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(28.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        onDismiss()
-                                        val activity = context as? Activity
-                                        if (activity != null) {
-                                            adsViewModel.requestAndShowRewardedAd(
-                                                activity = activity,
-                                                onAdDismissed = {
-                                                    Toast.makeText(context, "Thank you!", Toast.LENGTH_SHORT).show()
-                                                },
-                                                onAdFailed = {
-                                                    Toast.makeText(context, "Failed Loading Add..", Toast.LENGTH_SHORT).show()
-                                                }
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFFF6B9D)
-                                    )
-                                ) {
-                                    Text(
-                                        text = "Watch Ads",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-
-                                TextButton(
-                                    onClick = {
-                                        onDismiss()
-                                        navController.navigate(PROPACKAGESCREEN)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(16.dp)
-                                ) {
-                                    Text(
-                                        text = "Buy Pro",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

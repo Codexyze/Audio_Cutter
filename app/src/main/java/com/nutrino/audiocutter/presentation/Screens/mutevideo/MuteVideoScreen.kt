@@ -55,6 +55,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
@@ -90,6 +92,9 @@ fun MuteVideoScreen(
 
     val outputName = rememberSaveable { mutableStateOf("Muted $videoName") }
     val adShown = rememberSaveable { mutableStateOf(false) }
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val muteVideoState by muteVideoViewModel.muteVideoState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -290,17 +295,7 @@ fun MuteVideoScreen(
                     }
 
                     adShown.value = true
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w("MuteVideoScreen", "Context is not an Activity; navigating without ad")
-                        navController.navigate(MUTEVIDEOSUCCESSSTATE)
-                    } else {
-                        adsViewModel.requestAndShowAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(MUTEVIDEOSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(MUTEVIDEOSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(MUTEVIDEOSUCCESSSTATE)
                 }
             }
 
@@ -365,12 +360,20 @@ fun MuteVideoScreen(
                                 return@Button
                             }
 
-                            val fileUri = Uri.fromFile(File(uri))
-                            recentViewModel.resetUpsertRecentEntryState()
-                            muteVideoViewModel.muteVideo(
-                                uri = fileUri,
-                                filename = outputName.value.trim()
-                            )
+                            val performMute = {
+                                val fileUri = Uri.fromFile(File(uri))
+                                recentViewModel.resetUpsertRecentEntryState()
+                                muteVideoViewModel.muteVideo(
+                                    uri = fileUri,
+                                    filename = outputName.value.trim()
+                                )
+                            }
+
+                            if (isUserProState.data) {
+                                performMute()
+                            } else {
+                                showExportAdDialog = true
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
@@ -401,6 +404,41 @@ fun MuteVideoScreen(
                     }
                 }
             }
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Mute Video",
+                message = "Watch a short video ad to process and save your muted video file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performMute = {
+                        val fileUri = Uri.fromFile(File(uri))
+                        recentViewModel.resetUpsertRecentEntryState()
+                        muteVideoViewModel.muteVideo(
+                            uri = fileUri,
+                            filename = outputName.value.trim()
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performMute() },
+                            onAdFailed = { performMute() }
+                        )
+                    } else {
+                        performMute()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
         }
 
         BannerAdView(modifier = Modifier.fillMaxWidth())

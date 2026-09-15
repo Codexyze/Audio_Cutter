@@ -65,13 +65,16 @@ import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.nutrino.audiocutter.Constants.FileTypes
 import com.nutrino.audiocutter.data.room.entity.RecentTable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrino.audiocutter.presentation.Navigation.AUDIOVOLUMEBOOSTERRORSTATE
 import com.nutrino.audiocutter.presentation.Navigation.AUDIOVOLUMEBOOSTERSUCCESSSTATE
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
 import com.nutrino.audiocutter.presentation.ViewModel.AdsViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.AudioVolumeBoosterViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.MediaPlayerViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.RecentViewModel
 import com.nutrino.audiocutter.presentation.components.BannerAdView
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import java.io.File
 
 data class VolumePreset(
@@ -108,6 +111,9 @@ fun AudioVolumeBoosterScreen(
             VolumePreset(5.0f, "500% Extreme")
         )
     }
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val audioVolumeState by audioVolumeBoosterViewModel.audioVolumeBoosterState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -230,16 +236,7 @@ fun AudioVolumeBoosterScreen(
                     }
 
                     adShown.value = true
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        navController.navigate(AUDIOVOLUMEBOOSTERSUCCESSSTATE)
-                    } else {
-                        adsViewModel.requestAndShowAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(AUDIOVOLUMEBOOSTERSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(AUDIOVOLUMEBOOSTERSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(AUDIOVOLUMEBOOSTERSUCCESSSTATE)
                 }
             }
 
@@ -380,12 +377,20 @@ fun AudioVolumeBoosterScreen(
                                 return@Button
                             }
 
-                            val fileUri = Uri.fromFile(File(uri))
-                            audioVolumeBoosterViewModel.boostAudioVolume(
-                                uri = fileUri,
-                                volumeFactor = volumeFactor,
-                                filename = outputName.value.trim()
-                            )
+                            val performBoost = {
+                                val fileUri = Uri.fromFile(File(uri))
+                                audioVolumeBoosterViewModel.boostAudioVolume(
+                                    uri = fileUri,
+                                    volumeFactor = volumeFactor,
+                                    filename = outputName.value.trim()
+                                )
+                            }
+
+                            if (isUserProState.data) {
+                                performBoost()
+                            } else {
+                                showExportAdDialog = true
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
@@ -416,6 +421,41 @@ fun AudioVolumeBoosterScreen(
                     }
                 }
             }
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Boost Volume",
+                message = "Watch a short video ad to process and save your volume-boosted audio file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performBoost = {
+                        val fileUri = Uri.fromFile(File(uri))
+                        audioVolumeBoosterViewModel.boostAudioVolume(
+                            uri = fileUri,
+                            volumeFactor = volumeFactor,
+                            filename = outputName.value.trim()
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performBoost() },
+                            onAdFailed = { performBoost() }
+                        )
+                    } else {
+                        performBoost()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
         }
 
         BannerAdView(modifier = Modifier.fillMaxWidth())

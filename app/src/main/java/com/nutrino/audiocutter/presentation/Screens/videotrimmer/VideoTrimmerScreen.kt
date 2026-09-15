@@ -40,6 +40,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -128,6 +131,9 @@ fun VideoTrimmerScreen(
     // Convert slider values to seconds
     val startTime = startValue.value.toLong()
     val endTime = endValue.value.toLong()
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val videoTrimState = videoViewModel.videoTrimmerState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -311,20 +317,8 @@ fun VideoTrimmerScreen(
                     return@Column
                 }
 
-                // Successful trim; attempt to show interstitial ad once
                 adShown.value = true // prevent re-entry
-                val activity = context as? Activity
-                if (activity == null) {
-                    Log.w("VideoTrimmerScreen", "Context is not an Activity; navigating without ad")
-                    navController.navigate(VIDEOTRIMMERSUCCESSSTATE)
-                } else {
-                    // Unified ad request (show if ready, otherwise load then show) and always navigate after
-                    adsViewModel.requestAndShowRewardedAd(
-                        activity = activity,
-                        onAdDismissed = { navController.navigate(VIDEOTRIMMERSUCCESSSTATE) },
-                        onAdFailed = { navController.navigate(VIDEOTRIMMERSUCCESSSTATE) }
-                    )
-                }
+                navController.navigate(VIDEOTRIMMERSUCCESSSTATE)
             }
         }
 
@@ -484,17 +478,22 @@ fun VideoTrimmerScreen(
                         val isRangeValid = startTime < endTime && endTime <= videoDuration
 
                         if (isStartValid && isEndValid && isRangeValid && filename.value.isNotBlank()) {
-                            recentViewModel.resetUpsertRecentEntryState()
+                            val performTrim = {
+                                recentViewModel.resetUpsertRecentEntryState()
+                                val fileUri = android.net.Uri.fromFile(File(uri))
+                                videoViewModel.trimVideo(
+                                    uri = fileUri,
+                                    startTime = startTime,
+                                    endTime = endTime,
+                                    filename = filename.value.trim()
+                                )
+                            }
 
-                            // IMPORTANT: RangeSlider values already represent milliseconds; do NOT multiply by 1000
-                            // Use Uri.fromFile to handle special characters in filenames like #
-                            val fileUri = android.net.Uri.fromFile(File(uri))
-                            videoViewModel.trimVideo(
-                                uri = fileUri,
-                                startTime = startTime,
-                                endTime = endTime,
-                                filename = filename.value.trim()
-                            )
+                            if (isUserProState.data) {
+                                performTrim()
+                            } else {
+                                showExportAdDialog = true
+                            }
                         } else {
                             Toast.makeText(
                                 context,
@@ -522,6 +521,43 @@ fun VideoTrimmerScreen(
                 }
             }
         }
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Trim Video",
+                message = "Watch a short video ad to process and save your trimmed video file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performTrim = {
+                        recentViewModel.resetUpsertRecentEntryState()
+                        val fileUri = android.net.Uri.fromFile(File(uri))
+                        videoViewModel.trimVideo(
+                            uri = fileUri,
+                            startTime = startTime,
+                            endTime = endTime,
+                            filename = filename.value.trim()
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performTrim() },
+                            onAdFailed = { performTrim() }
+                        )
+                    } else {
+                        performTrim()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
         }
 
         // Banner Ad at bottom

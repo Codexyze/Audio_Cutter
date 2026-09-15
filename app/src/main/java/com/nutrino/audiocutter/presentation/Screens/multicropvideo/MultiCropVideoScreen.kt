@@ -66,8 +66,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.nutrino.audiocutter.data.DataClass.CropSegment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrino.audiocutter.presentation.Navigation.MULTICROPVIDEOERRORSTATE
 import com.nutrino.audiocutter.presentation.Navigation.MULTICROPVIDEOSUCCESSSTATE
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import com.nutrino.audiocutter.presentation.ViewModel.AdsViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.MediaPlayerViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.MultiCropVideoViewModel
@@ -97,6 +100,9 @@ fun MultiCropVideoScreen(
 
     // Collected segments from ViewModel
     val segments by multiCropViewModel.segments.collectAsState()
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     // Multi-crop state
     val multiCropState by multiCropViewModel.multiCropVideoState.collectAsState()
@@ -182,29 +188,9 @@ fun MultiCropVideoScreen(
     // Handle success/error navigation
     LaunchedEffect(multiCropState.data, multiCropState.error) {
         if (multiCropState.data.isNotEmpty() && !adShown.value) {
-            // Successful crop & merge; show ad then navigate
             adShown.value = true // prevent re-entry
-            val activity = context as? Activity
-            if (activity == null) {
-                Log.w("MultiCropVideoScreen", "Context is not an Activity; navigating without ad")
-                navController.navigate(MULTICROPVIDEOSUCCESSSTATE) {
-                    popUpTo(navController.graph.startDestinationId) { inclusive = false }
-                }
-            } else {
-                // Show ad (if ready, otherwise load then show) and always navigate after
-                adsViewModel.requestAndShowRewardedAd(
-                    activity = activity,
-                    onAdDismissed = {
-                        navController.navigate(MULTICROPVIDEOSUCCESSSTATE) {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = false }
-                        }
-                    },
-                    onAdFailed = {
-                        navController.navigate(MULTICROPVIDEOSUCCESSSTATE) {
-                            popUpTo(navController.graph.startDestinationId) { inclusive = false }
-                        }
-                    }
-                )
+            navController.navigate(MULTICROPVIDEOSUCCESSSTATE) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = false }
             }
         } else if (!multiCropState.error.isNullOrEmpty()) {
             navController.navigate(MULTICROPVIDEOERRORSTATE) {
@@ -591,14 +577,21 @@ fun MultiCropVideoScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    // Use Uri.fromFile to handle special characters in filenames like #
-                                    val fileUri = android.net.Uri.fromFile(java.io.File(uri))
-                                    multiCropViewModel.multiCropVideo(
-                                        context = context,
-                                        uri = fileUri,
-                                        segments = segments,
-                                        filename = filename.value
-                                    )
+                                    val performCrop = {
+                                        val fileUri = android.net.Uri.fromFile(java.io.File(uri))
+                                        multiCropViewModel.multiCropVideo(
+                                            context = context,
+                                            uri = fileUri,
+                                            segments = segments,
+                                            filename = filename.value
+                                        )
+                                    }
+
+                                    if (isUserProState.data) {
+                                        performCrop()
+                                    } else {
+                                        showExportAdDialog = true
+                                    }
                                 }
                             },
                             modifier = Modifier
@@ -732,6 +725,42 @@ fun MultiCropVideoScreen(
                     TextButton(onClick = { editingSegmentIndex = -1 }) {
                         Text("Cancel")
                     }
+                }
+            )
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Crop & Merge Video",
+                message = "Watch a short video ad to process and save your cropped video segments, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performCrop = {
+                        val fileUri = android.net.Uri.fromFile(java.io.File(uri))
+                        multiCropViewModel.multiCropVideo(
+                            context = context,
+                            uri = fileUri,
+                            segments = segments,
+                            filename = filename.value
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performCrop() },
+                            onAdFailed = { performCrop() }
+                        )
+                    } else {
+                        performCrop()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
                 }
             )
         }

@@ -39,6 +39,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,6 +103,9 @@ fun AudioExtractorScreen(
     // Convert slider values to seconds
     val startTime = startValue.value.toLong()
     val endTime = endValue.value.toLong()
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val audioExtractorState = videoViewModel.audioExtractorState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -316,23 +322,8 @@ fun AudioExtractorScreen(
                         return@Column
                     }
 
-                    // Successful extraction; attempt to show interstitial ad once
                     adShown.value = true // prevent re-entry
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w(
-                            "AudioExtractorScreen",
-                            "Context is not an Activity; navigating without ad"
-                        )
-                        navController.navigate(AUDIOEXTRACTORSUCCESSSTATE)
-                    } else {
-                        // Unified ad request (show if ready, otherwise load then show) and always navigate after
-                        adsViewModel.requestAndShowRewardedAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(AUDIOEXTRACTORSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(AUDIOEXTRACTORSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(AUDIOEXTRACTORSUCCESSSTATE)
                 }
             }
 
@@ -503,17 +494,22 @@ fun AudioExtractorScreen(
                             val isRangeValid = startTime < endTime && endTime <= videoDuration
 
                             if (isStartValid && isEndValid && isRangeValid && filename.value.isNotBlank()) {
-                                recentViewModel.resetUpsertRecentEntryState()
+                                val performExtract = {
+                                    recentViewModel.resetUpsertRecentEntryState()
+                                    val fileUri = android.net.Uri.fromFile(File(uri))
+                                    videoViewModel.extractAudioFromVideo(
+                                        uri = fileUri,
+                                        startTime = startTime,
+                                        endTime = endTime,
+                                        filename = filename.value.trim()
+                                    )
+                                }
 
-                                // IMPORTANT: RangeSlider values already represent milliseconds; do NOT multiply by 1000
-                                // Use Uri.fromFile to handle special characters in filenames like #
-                                val fileUri = android.net.Uri.fromFile(File(uri))
-                                videoViewModel.extractAudioFromVideo(
-                                    uri = fileUri,
-                                    startTime = startTime,
-                                    endTime = endTime,
-                                    filename = filename.value.trim()
-                                )
+                                if (isUserProState.data) {
+                                    performExtract()
+                                } else {
+                                    showExportAdDialog = true
+                                }
                             } else {
                                 Toast.makeText(
                                     context,
@@ -540,6 +536,43 @@ fun AudioExtractorScreen(
                         }
                     }
                 }
+            }
+
+            if (showExportAdDialog) {
+                ExportOptInRewardedAdDialog(
+                    title = "Watch Ad to Extract Audio",
+                    message = "Watch a short video ad to extract and save your audio file, or upgrade to Pro for ad-free exports.",
+                    onWatchAdClick = {
+                        showExportAdDialog = false
+                        val activity = context as? Activity
+                        val performExtract = {
+                            recentViewModel.resetUpsertRecentEntryState()
+                            val fileUri = android.net.Uri.fromFile(File(uri))
+                            videoViewModel.extractAudioFromVideo(
+                                uri = fileUri,
+                                startTime = startTime,
+                                endTime = endTime,
+                                filename = filename.value.trim()
+                            )
+                        }
+                        if (activity != null) {
+                            adsViewModel.requestAndShowRewardedAd(
+                                activity = activity,
+                                onAdDismissed = { performExtract() },
+                                onAdFailed = { performExtract() }
+                            )
+                        } else {
+                            performExtract()
+                        }
+                    },
+                    onGetProClick = {
+                        showExportAdDialog = false
+                        navController.navigate(PROPACKAGESCREEN)
+                    },
+                    onDismiss = {
+                        showExportAdDialog = false
+                    }
+                )
             }
 
             // Banner Ad at bottom

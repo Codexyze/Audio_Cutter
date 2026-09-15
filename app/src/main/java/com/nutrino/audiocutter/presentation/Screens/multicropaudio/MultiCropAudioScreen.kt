@@ -50,6 +50,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,6 +73,7 @@ import androidx.navigation.NavController
 import com.nutrino.audiocutter.data.DataClass.CropSegment
 import com.nutrino.audiocutter.presentation.Navigation.MULTICROPAUDIOERRORSTATE
 import com.nutrino.audiocutter.presentation.Navigation.MULTICROPAUDIOSUCCESSSTATE
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
 import com.nutrino.audiocutter.presentation.ViewModel.AdsViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.MediaPlayerViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.MultiCropViewModel
@@ -100,6 +104,9 @@ fun MultiCropAudioScreen(
 
     // Collected segments from ViewModel
     val segments by multiCropViewModel.segments.collectAsState()
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     // Multi-crop state
     val multiCropState by multiCropViewModel.multiCropAudioState.collectAsState()
@@ -230,17 +237,7 @@ fun MultiCropAudioScreen(
                 }
                 multiCropState.data.isNotBlank() && !adShown.value -> {
                     adShown.value = true
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w("MultiCropAudioScreen", "Context is not an Activity")
-                        navController.navigate(MULTICROPAUDIOSUCCESSSTATE)
-                    } else {
-                        adsViewModel.requestAndShowRewardedAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(MULTICROPAUDIOSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(MULTICROPAUDIOSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(MULTICROPAUDIOSUCCESSSTATE)
                 }
             }
 
@@ -466,12 +463,20 @@ fun MultiCropAudioScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    multiCropViewModel.multiCropAudio(
-                                        context = context,
-                                        uri = uri,
-                                        segments = segments,
-                                        filename = filename.value
-                                    )
+                                    val performCrop = {
+                                        multiCropViewModel.multiCropAudio(
+                                            context = context,
+                                            uri = uri,
+                                            segments = segments,
+                                            filename = filename.value
+                                        )
+                                    }
+
+                                    if (isUserProState.data) {
+                                        performCrop()
+                                    } else {
+                                        showExportAdDialog = true
+                                    }
                                 }
                             },
                             modifier = Modifier
@@ -605,6 +610,41 @@ fun MultiCropAudioScreen(
                     TextButton(onClick = { editingSegmentIndex = -1 }) {
                         Text("Cancel")
                     }
+                }
+            )
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Crop & Merge",
+                message = "Watch a short video ad to process and save your cropped audio segments, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performCrop = {
+                        multiCropViewModel.multiCropAudio(
+                            context = context,
+                            uri = uri,
+                            segments = segments,
+                            filename = filename.value
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performCrop() },
+                            onAdFailed = { performCrop() }
+                        )
+                    } else {
+                        performCrop()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
                 }
             )
         }

@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -111,6 +114,9 @@ fun ConvertAudioFormatScreen(
     var selectedFormatIndex by rememberSaveable { mutableStateOf(0) }
     var dropdownExpanded by remember { mutableStateOf(false) }
     val adShown = rememberSaveable { mutableStateOf(false) }
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val convertState by convertAudioFormatViewModel.convertAudioFormatState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -243,20 +249,8 @@ fun ConvertAudioFormatScreen(
                         return@Column
                     }
 
-                    // Successful conversion; attempt to show interstitial ad once
                     adShown.value = true // prevent re-entry
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w("ConvertAudioFormatScreen", "Context is not an Activity; navigating without ad")
-                        navController.navigate(CONVERTAUDIOFORMATSUCCESSSTATE)
-                    } else {
-                        // Unified ad request (show if ready, otherwise load then show) and always navigate after
-                        adsViewModel.requestAndShowAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(CONVERTAUDIOFORMATSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(CONVERTAUDIOFORMATSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(CONVERTAUDIOFORMATSUCCESSSTATE)
                 }
             }
 
@@ -383,14 +377,22 @@ fun ConvertAudioFormatScreen(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
-                                val selectedFormat = supportedFormats[selectedFormatIndex]
-                                convertAudioFormatViewModel.convertAudioFormat(
-                                    context = context,
-                                    uri = uri,
-                                    outputMimeType = selectedFormat.mimeType,
-                                    outputExtension = selectedFormat.extension,
-                                    filename = filename.value.trim()
-                                )
+                                val performConvert = {
+                                    val selectedFormat = supportedFormats[selectedFormatIndex]
+                                    convertAudioFormatViewModel.convertAudioFormat(
+                                        context = context,
+                                        uri = uri,
+                                        outputMimeType = selectedFormat.mimeType,
+                                        outputExtension = selectedFormat.extension,
+                                        filename = filename.value.trim()
+                                    )
+                                }
+
+                                if (isUserProState.data) {
+                                    performConvert()
+                                } else {
+                                    showExportAdDialog = true
+                                }
                             }
                         },
                         modifier = Modifier
@@ -427,6 +429,43 @@ fun ConvertAudioFormatScreen(
         }
 
         // Banner Ad at bottom
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Convert Format",
+                message = "Watch a short video ad to process and save your converted audio file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performConvert = {
+                        val selectedFormat = supportedFormats[selectedFormatIndex]
+                        convertAudioFormatViewModel.convertAudioFormat(
+                            context = context,
+                            uri = uri,
+                            outputMimeType = selectedFormat.mimeType,
+                            outputExtension = selectedFormat.extension,
+                            filename = filename.value.trim()
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performConvert() },
+                            onAdFailed = { performConvert() }
+                        )
+                    } else {
+                        performConvert()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
+        }
+
         BannerAdView(modifier = Modifier.fillMaxWidth())
     }
 }

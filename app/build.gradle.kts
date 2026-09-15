@@ -45,11 +45,12 @@ android {
         applicationId = "com.nutrino.audiocutter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 39
+        versionCode = 40
         //2.0.1 (homescreen updated ) major ui update
         //2.0.2 (pro screen better packages , volume booster 500
         //2.1.2 complete ui update
-        versionName = "2.1.0"
+        //2.1.1 ads bug fixed
+        versionName = "2.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
 

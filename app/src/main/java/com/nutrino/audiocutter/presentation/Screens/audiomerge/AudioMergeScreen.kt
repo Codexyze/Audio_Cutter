@@ -36,8 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,12 +53,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.nutrino.audiocutter.Constants.FileTypes
 import com.nutrino.audiocutter.data.room.entity.RecentTable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nutrino.audiocutter.presentation.Navigation.AUDIOMERGEERRORSTATE
 import com.nutrino.audiocutter.presentation.Navigation.AUDIOMERGESUCCESSSTATE
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
 import com.nutrino.audiocutter.presentation.ViewModel.AdsViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.AudioMergeViewModel
 import com.nutrino.audiocutter.presentation.ViewModel.RecentViewModel
 import com.nutrino.audiocutter.presentation.components.BannerAdView
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 
 @Composable
 fun AudioMergeScreen(
@@ -71,6 +76,9 @@ fun AudioMergeScreen(
 
     val filename = rememberSaveable { mutableStateOf("Merged ${songNames.getOrNull(0) ?: ""}") }
     val adShown = rememberSaveable { mutableStateOf(false) }
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val audioMergeState = audioMergeViewModel.audioMergeState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -108,23 +116,8 @@ fun AudioMergeScreen(
                 return@LaunchedEffect
             }
 
-            // Successful merge; attempt to show ad once and navigate to success screen
             adShown.value = true // prevent re-entry
-            val activity = context as? Activity
-            if (activity == null) {
-                navController.navigate(AUDIOMERGESUCCESSSTATE)
-            } else {
-                adsViewModel.requestAndShowAd(
-                    activity = activity,
-                    onAdDismissed = {
-                        navController.navigate(AUDIOMERGESUCCESSSTATE)
-                    },
-                    onAdFailed = {
-                        Toast.makeText(context, "Ad not available, proceeding...", Toast.LENGTH_SHORT).show()
-                        navController.navigate(AUDIOMERGESUCCESSSTATE)
-                    }
-                )
-            }
+            navController.navigate(AUDIOMERGESUCCESSSTATE)
         }
 
         if (!mergeState.isLoading && mergeState.error != null) {
@@ -276,12 +269,20 @@ fun AudioMergeScreen(
                 Button(
                     onClick = {
                         if (filename.value.isNotEmpty()) {
-                            recentViewModel.resetUpsertRecentEntryState()
-                            val uris = uriList.map { it.toUri() }
-                            audioMergeViewModel.mergeSongs(
-                                uriList = uris,
-                                filename = filename.value
-                            )
+                            val performMerge = {
+                                recentViewModel.resetUpsertRecentEntryState()
+                                val uris = uriList.map { it.toUri() }
+                                audioMergeViewModel.mergeSongs(
+                                    uriList = uris,
+                                    filename = filename.value
+                                )
+                            }
+
+                            if (isUserProState.data) {
+                                performMerge()
+                            } else {
+                                showExportAdDialog = true
+                            }
                         } else {
                             Toast.makeText(context, "Please enter a filename", Toast.LENGTH_SHORT).show()
                         }
@@ -353,6 +354,41 @@ fun AudioMergeScreen(
                     }
                 }
             }
+        }
+
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Merge Tracks",
+                message = "Watch a short video ad to process and save your merged audio file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performMerge = {
+                        recentViewModel.resetUpsertRecentEntryState()
+                        val uris = uriList.map { it.toUri() }
+                        audioMergeViewModel.mergeSongs(
+                            uriList = uris,
+                            filename = filename.value
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performMerge() },
+                            onAdFailed = { performMerge() }
+                        )
+                    } else {
+                        performMerge()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
         }
 
         // Banner Ad at bottom

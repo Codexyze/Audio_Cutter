@@ -67,6 +67,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
@@ -113,6 +115,9 @@ fun VideoSpeedScreen(
         (1..12).map { step -> step * 0.25f }
     }
     val quickPresets = remember { listOf(0.50f, 0.75f, 1.00f, 1.25f, 1.50f, 2.00f) }
+
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
 
     val videoSpeedState by videoSpeedViewModel.videoSpeedState.collectAsState()
     val upsertRecentState = recentViewModel.upsertRecentEntryState.collectAsState()
@@ -319,17 +324,7 @@ fun VideoSpeedScreen(
                     }
 
                     adShown.value = true
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w("VideoSpeedScreen", "Context is not an Activity; navigating without ad")
-                        navController.navigate(VIDEOSPEEDSUCCESSSTATE)
-                    } else {
-                        adsViewModel.requestAndShowAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(VIDEOSPEEDSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(VIDEOSPEEDSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(VIDEOSPEEDSUCCESSSTATE)
                 }
             }
 
@@ -569,13 +564,21 @@ fun VideoSpeedScreen(
                                 return@Button
                             }
 
-                            val fileUri = Uri.fromFile(File(uri))
-                            recentViewModel.resetUpsertRecentEntryState()
-                            videoSpeedViewModel.changeVideoSpeed(
-                                uri = fileUri,
-                                speed = parsedSpeed,
-                                filename = outputName.value.trim()
-                            )
+                            val performApplySpeed = {
+                                val fileUri = Uri.fromFile(File(uri))
+                                recentViewModel.resetUpsertRecentEntryState()
+                                videoSpeedViewModel.changeVideoSpeed(
+                                    uri = fileUri,
+                                    speed = parsedSpeed,
+                                    filename = outputName.value.trim()
+                                )
+                            }
+
+                            if (isUserProState.data) {
+                                performApplySpeed()
+                            } else {
+                                showExportAdDialog = true
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
@@ -606,6 +609,43 @@ fun VideoSpeedScreen(
                     }
                 }
             }
+        }
+
+        if (showExportAdDialog) {
+            val parsedSpeed = speedText.toFloatOrNull() ?: speedValue
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Change Video Speed",
+                message = "Watch a short video ad to process and save your speed-adjusted video file, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performApplySpeed = {
+                        val fileUri = Uri.fromFile(File(uri))
+                        recentViewModel.resetUpsertRecentEntryState()
+                        videoSpeedViewModel.changeVideoSpeed(
+                            uri = fileUri,
+                            speed = parsedSpeed,
+                            filename = outputName.value.trim()
+                        )
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performApplySpeed() },
+                            onAdFailed = { performApplySpeed() }
+                        )
+                    } else {
+                        performApplySpeed()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
         }
 
         BannerAdView(modifier = Modifier.fillMaxWidth())

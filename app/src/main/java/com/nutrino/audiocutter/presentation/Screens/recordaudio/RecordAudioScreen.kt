@@ -69,10 +69,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.nutrino.audiocutter.presentation.Navigation.PROPACKAGESCREEN
 import com.nutrino.audiocutter.presentation.Navigation.RECORDAUDIOERRORSTATE
 import com.nutrino.audiocutter.presentation.Navigation.RECORDAUDIOSUCCESSSTATE
 import com.nutrino.audiocutter.presentation.ViewModel.AdsViewModel
+import com.nutrino.audiocutter.presentation.components.ExportOptInRewardedAdDialog
 import com.nutrino.audiocutter.presentation.ViewModel.RecordAudioViewModel
 import com.nutrino.audiocutter.presentation.components.BannerAdView
 import kotlinx.coroutines.delay
@@ -85,6 +88,9 @@ fun RecordAudioScreen(
     adsViewModel: AdsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val isUserProState by adsViewModel.isUserProState.collectAsStateWithLifecycle()
+    var showExportAdDialog by rememberSaveable { mutableStateOf(false) }
+
     val recordState by recordAudioViewModel.recordAudioState.collectAsState()
 
     val filename = rememberSaveable { mutableStateOf("Record ${System.currentTimeMillis()}") }
@@ -160,17 +166,7 @@ fun RecordAudioScreen(
                 }
                 recordState.data.isNotBlank() && !adShown.value -> {
                     adShown.value = true
-                    val activity = context as? Activity
-                    if (activity == null) {
-                        Log.w("RecordAudioScreen", "Context is not an Activity")
-                        navController.navigate(RECORDAUDIOSUCCESSSTATE)
-                    } else {
-                        adsViewModel.requestAndShowAd(
-                            activity = activity,
-                            onAdDismissed = { navController.navigate(RECORDAUDIOSUCCESSSTATE) },
-                            onAdFailed = { navController.navigate(RECORDAUDIOSUCCESSSTATE) }
-                        )
-                    }
+                    navController.navigate(RECORDAUDIOSUCCESSSTATE)
                 }
             }
 
@@ -412,7 +408,15 @@ fun RecordAudioScreen(
                                     IconButton(
                                         onClick = {
                                             timerRunning = false
-                                            recordAudioViewModel.stopRecording(context = context)
+                                            val performStopAndSave = {
+                                                recordAudioViewModel.stopRecording(context = context)
+                                            }
+
+                                            if (isUserProState.data) {
+                                                performStopAndSave()
+                                            } else {
+                                                showExportAdDialog = true
+                                            }
                                         },
                                         modifier = Modifier.size(68.dp),
                                         colors = IconButtonDefaults.iconButtonColors(
@@ -460,6 +464,36 @@ fun RecordAudioScreen(
         }
 
         // Banner Ad at bottom
+        if (showExportAdDialog) {
+            ExportOptInRewardedAdDialog(
+                title = "Watch Ad to Save Recording",
+                message = "Watch a short video ad to process and save your voice recording, or upgrade to Pro for ad-free exports.",
+                onWatchAdClick = {
+                    showExportAdDialog = false
+                    val activity = context as? Activity
+                    val performStopAndSave = {
+                        recordAudioViewModel.stopRecording(context = context)
+                    }
+                    if (activity != null) {
+                        adsViewModel.requestAndShowRewardedAd(
+                            activity = activity,
+                            onAdDismissed = { performStopAndSave() },
+                            onAdFailed = { performStopAndSave() }
+                        )
+                    } else {
+                        performStopAndSave()
+                    }
+                },
+                onGetProClick = {
+                    showExportAdDialog = false
+                    navController.navigate(PROPACKAGESCREEN)
+                },
+                onDismiss = {
+                    showExportAdDialog = false
+                }
+            )
+        }
+
         BannerAdView(modifier = Modifier.fillMaxWidth())
     }
 }
