@@ -15,6 +15,7 @@ import com.nutrino.audiocutter.data.RepoImpl.MultiCropAudioRepoImpl
 import com.nutrino.audiocutter.data.RepoImpl.MultiCropVideoRepoImpl
 import com.nutrino.audiocutter.data.RepoImpl.MuteVideoRepoImpl
 import com.nutrino.audiocutter.data.RepoImpl.RecordAudioRepoImpl
+import com.nutrino.audiocutter.data.RepoImpl.VideoFilterRepoImpl
 import com.nutrino.audiocutter.data.RepoImpl.VideoRepImpl
 import com.nutrino.audiocutter.data.RepoImpl.VideoSpeedRepoImpl
 import com.nutrino.audiocutter.domain.Repository.AdsRepository
@@ -28,8 +29,10 @@ import com.nutrino.audiocutter.domain.Repository.MultiCropAudioRepository
 import com.nutrino.audiocutter.domain.Repository.MultiCropVideoRepository
 import com.nutrino.audiocutter.domain.Repository.MuteVideoRepository
 import com.nutrino.audiocutter.domain.Repository.RecordAudioRepository
+import com.nutrino.audiocutter.domain.Repository.VideoFilterRepository
 import com.nutrino.audiocutter.domain.Repository.VideoRepository
 import com.nutrino.audiocutter.domain.Repository.VideoSpeedRepository
+import com.nutrino.audiocutter.domain.UseCases.ApplyVideoFilterUseCase
 import com.nutrino.audiocutter.domain.UseCases.BoostAudioVolumeUseCase
 import com.nutrino.audiocutter.domain.UseCases.ChangeAudioSpeedUseCase
 import com.nutrino.audiocutter.domain.UseCases.ChangeVideoSpeedUseCase
@@ -130,6 +133,25 @@ object DiModule {
     @Provides
     fun provideChangeVideoSpeedUseCase(repository: VideoSpeedRepository): ChangeVideoSpeedUseCase {
         return ChangeVideoSpeedUseCase(repository = repository)
+    }
+
+    @UnstableApi
+    @Provides
+    fun provideVideoFilterRepo(
+        @ApplicationContext context: Context,
+        analyticsRepository: AnalyticsRepository,
+        crashAnalyticsHelper: CrashAnalyticsHelper
+    ): VideoFilterRepository {
+        return VideoFilterRepoImpl(
+            context = context,
+            analyticsRepository = analyticsRepository,
+            crashAnalyticsHelper = crashAnalyticsHelper
+        )
+    }
+
+    @Provides
+    fun provideApplyVideoFilterUseCase(repository: VideoFilterRepository): ApplyVideoFilterUseCase {
+        return ApplyVideoFilterUseCase(repository = repository)
     }
 
     @Provides

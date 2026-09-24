@@ -129,7 +129,7 @@ dependencies {
     implementation("androidx.room:room-ktx:$room_version")
 
     //RevenueCat
-    implementation("com.revenuecat.purchases:purchases:10.20.0")
+    implementation("com.revenuecat.purchases:purchases:10.22.0")
 
     //DataPrefStore
     implementation("androidx.datastore:datastore-preferences:1.2.1")

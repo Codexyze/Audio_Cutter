@@ -57,6 +57,10 @@ import com.nutrino.audiocutter.presentation.Screens.recent.RecentVideoPlayerScre
 import com.nutrino.audiocutter.presentation.Screens.recordaudio.RecordAudioErrorScreen
 import com.nutrino.audiocutter.presentation.Screens.recordaudio.RecordAudioScreen
 import com.nutrino.audiocutter.presentation.Screens.recordaudio.RecordAudioSuccessScreen
+import com.nutrino.audiocutter.presentation.Screens.videofilter.GetAllVideoForFilterScreen
+import com.nutrino.audiocutter.presentation.Screens.videofilter.VideoFilterErrorScreen
+import com.nutrino.audiocutter.presentation.Screens.videofilter.VideoFilterScreen
+import com.nutrino.audiocutter.presentation.Screens.videofilter.VideoFilterSuccessScreen
 import com.nutrino.audiocutter.presentation.Screens.videospeed.GetAllVideoForSpeedScreen
 import com.nutrino.audiocutter.presentation.Screens.videospeed.VideoSpeedErrorScreen
 import com.nutrino.audiocutter.presentation.Screens.videospeed.VideoSpeedScreen
@@ -67,7 +71,9 @@ import com.nutrino.audiocutter.presentation.Screens.videotrimmer.VideoTrimmerScr
 import com.nutrino.audiocutter.presentation.ViewModel.AnalyticsViewModel
 
 
-@OptIn(UnstableApi::class)
+import androidx.compose.material3.ExperimentalMaterial3Api
+
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MainApp(
     analyticsViewModel: AnalyticsViewModel = hiltViewModel()
@@ -373,6 +379,28 @@ fun MainApp(
 
         composable<AUDIOVOLUMEBOOSTERRORSTATE> {
             AudioVolumeBoosterErrorScreen(navController = navcontroller)
+        }
+
+        composable<ALLVIDEOSFORFILTERSCREEN> {
+            GetAllVideoForFilterScreen(navController = navcontroller)
+        }
+
+        composable<VIDEOFILTERSCREEN> { backstackEntry ->
+            val data: VIDEOFILTERSCREEN = backstackEntry.toRoute()
+            VideoFilterScreen(
+                navController = navcontroller,
+                uri = data.uri,
+                videoDuration = data.videoDuration,
+                videoName = data.videoName
+            )
+        }
+
+        composable<VIDEOFILTERSUCCESSSTATE> {
+            VideoFilterSuccessScreen(navController = navcontroller)
+        }
+
+        composable<VIDEOFILTERERRORSTATE> {
+            VideoFilterErrorScreen(navController = navcontroller)
         }
 
     }

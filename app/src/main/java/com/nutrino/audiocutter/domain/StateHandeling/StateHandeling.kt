@@ -241,3 +241,9 @@ data class UserLimitState(
     val error: String? = null
 )
 
+data class VideoFilterApplyState(
+    val isLoading: Boolean = false,
+    val data: String = "",
+    val error: String? = null
+)
+

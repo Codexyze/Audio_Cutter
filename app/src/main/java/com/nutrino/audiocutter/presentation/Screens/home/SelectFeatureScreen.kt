@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -94,6 +95,7 @@ import com.nutrino.audiocutter.presentation.Navigation.ALLSONGSFORCONVERTAUDIOFO
 import com.nutrino.audiocutter.presentation.Navigation.ALLSONGSFORMULTICROPSCREEN
 import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOFORAUDIOEXTRACTSCREEN
 import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOSCREEN
+import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOSFORFILTERSCREEN
 import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOSFORMULTICROPSCREEN
 import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOSFORMUTESCREEN
 import com.nutrino.audiocutter.presentation.Navigation.ALLVIDEOSFORSPEEDSCREEN
@@ -177,6 +179,7 @@ fun SelectFeatureScreen(
                 "Mute Video" -> navController.navigate(ALLVIDEOSFORMUTESCREEN)
                 "Video Speed" -> navController.navigate(ALLVIDEOSFORSPEEDSCREEN)
                 "Multi Crop Video" -> navController.navigate(ALLVIDEOSFORMULTICROPSCREEN)
+                "Video Filters" -> navController.navigate(ALLVIDEOSFORFILTERSCREEN)
             }
         }
     }
@@ -504,7 +507,8 @@ fun VideoFeaturesContent(
     val videoUtilities = remember {
         listOf(
             FeatureItem("Video Speed", "Adjust playback rate", Icons.Default.VideoLibrary),
-            FeatureItem("Multi Crop Video", "Crop video clips", Icons.Default.VideoLibrary)
+            FeatureItem("Multi Crop Video", "Crop video clips", Icons.Default.VideoLibrary),
+            FeatureItem("Video Filters", "Apply color filters & effects", Icons.Default.Palette)
         )
     }
 

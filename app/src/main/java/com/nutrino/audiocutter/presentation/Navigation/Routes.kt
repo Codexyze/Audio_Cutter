@@ -164,6 +164,22 @@ object MUTEVIDEOSUCCESSSTATE
 object MUTEVIDEOERRORSTATE
 
 @Serializable
+object ALLVIDEOSFORFILTERSCREEN
+
+@Serializable
+data class VIDEOFILTERSCREEN(
+    val uri: String,
+    val videoDuration: Long,
+    val videoName: String
+)
+
+@Serializable
+object VIDEOFILTERSUCCESSSTATE
+
+@Serializable
+object VIDEOFILTERERRORSTATE
+
+@Serializable
 object ALLAUDIOFORSPEEDSCREEN
 
 @Serializable
