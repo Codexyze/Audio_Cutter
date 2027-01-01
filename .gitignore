@@ -79,4 +79,6 @@ fabric.properties
 .artifacts
 MONETIZATION_CONVERSION_AUDIT.md
 
-.agent
+.agents
+.agents
+GEMINI.md
