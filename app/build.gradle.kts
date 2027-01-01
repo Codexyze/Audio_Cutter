@@ -33,6 +33,7 @@ val revenueCatApiKey: String = project.findProperty("REVENUE_CAT_API_KEY") as? S
 android {
     namespace = "com.nutrino.audiocutter"
     compileSdk = 37
+    compileSdkExtension = 1
 
     defaultConfig {
         manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
@@ -45,12 +46,15 @@ android {
         applicationId = "com.nutrino.audiocutter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 40
+        versionCode = 43
         //2.0.1 (homescreen updated ) major ui update
         //2.0.2 (pro screen better packages , volume booster 500
         //2.1.2 complete ui update
         //2.1.1 ads bug fixed
-        versionName = "2.1.1"
+        //2.2.1 added video filter
+        //dependency updated
+        // updated cancel subscription
+        versionName = "2.2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
 
@@ -74,6 +78,17 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+//rmove later
+tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+    enabled = false
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile::class.java).configureEach {
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+        freeCompilerArgs.add("-Xmetadata-version=2.4.0")
     }
 }
 
@@ -104,35 +119,34 @@ dependencies {
     implementation(libs.androidx.navigation)
 
     // Media3
-    implementation ("androidx.media3:media3-transformer:1.11.0")
-    implementation ("androidx.media3:media3-exoplayer:1.11.0")
-    implementation ("androidx.media3:media3-ui:1.11.0")
-    implementation ("androidx.media3:media3-common:1.11.0")
-    implementation ("androidx.media3:media3-session:1.11.0")
-    implementation("androidx.media3:media3-effect:1.11.0")
+    implementation ("androidx.media3:media3-transformer:1.11.1")
+    implementation ("androidx.media3:media3-exoplayer:1.11.1")
+    implementation ("androidx.media3:media3-ui:1.11.1")
+    implementation ("androidx.media3:media3-common:1.11.1")
+    implementation ("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-effect:1.11.1")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
-    implementation("com.google.dagger:hilt-android:2.60.1")
-    ksp("com.google.dagger:hilt-android-compiler:2.60.1")
+    implementation("com.google.dagger:hilt-android:2.61")
+    ksp("com.google.dagger:hilt-android-compiler:2.61")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.core:core-splashscreen:1.2.0")
     //ads
-    implementation("com.google.android.gms:play-services-ads:25.4.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-metadata-jvm:0.9.0")
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
 
     //Room
-    val room_version = "2.8.4"
+    val room_version = "2.8.5"
     implementation("androidx.room:room-runtime:$room_version")
     ksp("androidx.room:room-compiler:$room_version") // Use ksp for Kotlin.
     implementation("androidx.room:room-ktx:$room_version")
 
     //RevenueCat
-    implementation("com.revenuecat.purchases:purchases:10.22.0")
+    implementation("com.revenuecat.purchases:purchases:11.9.0")
 
     //DataPrefStore
-    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
 
 }
 

@@ -2,6 +2,8 @@ package com.nutrino.audiocutter.presentation.Screens.pro
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -466,45 +469,73 @@ fun ProPackageScreen(
                         color = Color.Transparent
                     ) {
                         val activePkg = selectedPackage
-                        Button(
-                            onClick = {
-                                if (!isProUser && activePkg != null) {
-                                    if (activity == null) {
-                                        Toast.makeText(context, "Issue with payment system", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        revenueCatViewmodel.buyPremiumPackage(
-                                            activity = activity,
-                                            selectedPackage = activePkg
-                                        )
-                                    }
-                                }
-                            },
-                            enabled = !isProUser && activePkg != null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            if (isProUser) {
+                        if (isProUser) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(vertical = 12.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                     Text(
                                         text = "Pro Subscription Active",
                                         style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                            } else {
+                                
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://play.google.com/store/account/subscriptions")
+                                        )
+                                        context.startActivity(intent)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(
+                                        text = "Manage / Cancel Subscription",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    if (activePkg != null) {
+                                        if (activity == null) {
+                                            Toast.makeText(context, "Issue with payment system", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            revenueCatViewmodel.buyPremiumPackage(
+                                                activity = activity,
+                                                selectedPackage = activePkg
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = activePkg != null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary
+                                )
+                            ) {
                                 val priceText = activePkg?.product?.price?.formatted ?: ""
                                 Text(
                                     text = if (priceText.isNotBlank()) "Subscribe Now — $priceText" else "Buy Pro",

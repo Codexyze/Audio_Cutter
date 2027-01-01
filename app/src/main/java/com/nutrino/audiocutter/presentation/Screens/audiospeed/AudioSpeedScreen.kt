@@ -33,6 +33,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -513,7 +514,7 @@ fun AudioSpeedScreen(
                                         expanded = speedDropdownExpanded,
                                         onDismissRequest = { speedDropdownExpanded = false }
                                     ) {
-                                        speedOptions.forEach { option ->
+                                        for (option in speedOptions) {
                                             val optionTextFormatted = remember(option) {
                                                 String.format(Locale.getDefault(), "%.2fx", option)
                                             }
